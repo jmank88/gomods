@@ -1,0 +1,68 @@
+# Edge cases for -s (skip):
+# 1) Trailing comma must not skip all modules.
+exec gomods -s a, -w echo ok
+cmp stdout trailing-comma-out.txt
+cmp stderr trailing-comma-err.txt
+
+# 2) Spaces around commas and path-segment boundaries:
+#    "-s 'a, b'" skips a and a/c, skips b, and does NOT skip ab.
+exec gomods -s 'a, b' -v -w echo ok
+cmp stdout multi-out.txt
+cmp stderr multi-err.txt
+
+# 3) Leading ./ and trailing / in -s are normalized.
+exec gomods -s './a/' -v -w echo ok
+cmp stdout norm-out.txt
+cmp stderr norm-err.txt
+
+-- a/go.mod --
+module example.com/a
+go 1.26.0
+-- a/c/go.mod --
+module example.com/a/c
+go 1.26.0
+-- ab/go.mod --
+module example.com/ab
+go 1.26.0
+-- b/go.mod --
+module example.com/b
+go 1.26.0
+-- trailing-comma-out.txt --
+	ok
+	ok
+-- trailing-comma-err.txt --
+found 4 go.mod files:
+	a/go.mod
+	a/c/go.mod
+	ab/go.mod
+	b/go.mod
+ab$ echo ok
+b$ echo ok
+-- multi-out.txt --
+	ok
+-- multi-err.txt --
+found 4 go.mod files:
+	a/go.mod
+	a/c/go.mod
+	ab/go.mod
+	b/go.mod
+a (skipped)
+a/c (skipped)
+ab/go.mod: module example.com/ab
+ab$ echo ok
+b (skipped)
+-- norm-out.txt --
+	ok
+	ok
+-- norm-err.txt --
+found 4 go.mod files:
+	a/go.mod
+	a/c/go.mod
+	ab/go.mod
+	b/go.mod
+a (skipped)
+a/c (skipped)
+ab/go.mod: module example.com/ab
+ab$ echo ok
+b/go.mod: module example.com/b
+b$ echo ok

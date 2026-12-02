@@ -1,0 +1,23 @@
+# WalkDir must skip .git, vendor, and node_modules directories.
+exec gomods -w echo ok
+cmp stdout out.txt
+cmp stderr err.txt
+
+-- a/go.mod --
+module example.com/a
+go 1.26.0
+-- .git/x/go.mod --
+module example.com/gitx
+go 1.26.0
+-- vendor/x/go.mod --
+module example.com/vendorx
+go 1.26.0
+-- node_modules/x/go.mod --
+module example.com/nodex
+go 1.26.0
+-- out.txt --
+	ok
+-- err.txt --
+found 1 go.mod files:
+	a/go.mod
+a$ echo ok

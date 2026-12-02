@@ -1,0 +1,20 @@
+# Subprocess output without a trailing newline must still end with a newline per module.
+exec gomods -c 'printf hello'
+cmp stdout out.txt
+cmp stderr err.txt
+
+-- a/go.mod --
+module example.com/a
+go 1.26.0
+-- b/go.mod --
+module example.com/b
+go 1.26.0
+-- out.txt --
+	hello
+	hello
+-- err.txt --
+found 2 go.mod files:
+	a/go.mod
+	b/go.mod
+a$ sh -c printf hello
+b$ sh -c printf hello

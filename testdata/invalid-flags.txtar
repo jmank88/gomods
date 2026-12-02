@@ -14,6 +14,18 @@ cmp stderr err.txt
 cmp stdout out.txt
 cmp stderr err.txt
 
+! exec gomods -c echo hello
+cmp stdout out.txt
+cmp stderr err-c.txt
+
+! exec gomods -p 0
+cmp stdout out.txt
+cmp stderr err-p.txt
+
 -- out.txt --
 -- err.txt --
 Invalid flags: only one of -c, -go, or -w may be used at a time
+-- err-c.txt --
+Invalid flags: -c accepts a single command string argument
+-- err-p.txt --
+Invalid flags: -p must be at least 1

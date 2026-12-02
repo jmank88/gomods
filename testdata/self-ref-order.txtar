@@ -1,0 +1,50 @@
+# Self-reference placed FIRST before real local dependencies must not misalign waits/deps.
+exec gomods -v -w echo ok
+cmp stdout out.txt
+cmp stderr err.txt
+
+-- a/go.mod --
+module example.com/a
+
+go 1.26.0
+
+replace (
+	example.net/a => ./
+	example.com/a/c => ./c
+	example.com/b => ../b
+)
+
+require (
+	example.com/a/c v0.0.0-00010101000000-000000000000
+	example.com/b v0.0.0-00010101000000-000000000000
+)
+-- a/c/go.mod --
+module example.com/a/c
+
+go 1.26.0
+-- b/go.mod --
+module example.com/b
+
+go 1.26.0
+
+replace example.com/a/c => ../a/c
+
+require example.com/a/c v0.0.0-00010101000000-000000000000
+-- out.txt --
+	ok
+	ok
+	ok
+-- err.txt --
+found 3 go.mod files:
+	a/go.mod
+	a/c/go.mod
+	b/go.mod
+a/go.mod: module example.com/a
+	example.com/a/c => a/c
+	example.com/b => b
+a$ echo ok
+a/c/go.mod: module example.com/a/c
+a/c$ echo ok
+b/go.mod: module example.com/b
+	example.com/a/c => a/c
+b$ echo ok

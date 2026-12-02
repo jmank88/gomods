@@ -1,0 +1,109 @@
+# Baseline -f (force) behavior:
+# 1) Failing dependency prevents dependent execution without -f,
+#    and ignores dependency failure with -f.
+cd dep-fail
+! exec gomods -c 'test -f ok'
+cmp stdout dep-fail-out.txt
+cmp stderr dep-fail-err.txt
+
+! exec gomods -f -c 'test -f ok'
+cmp stdout dep-force-out.txt
+cmp stderr dep-force-err.txt
+
+# 2) Missing local replace target fails without -f,
+#    and is ignored with -f.
+cd ../missing-dep
+! exec gomods -w echo ok
+cmp stdout missing-fail-out.txt
+cmp stderr missing-fail-err.txt
+
+exec gomods -f -w echo ok
+cmp stdout missing-force-out.txt
+cmp stderr missing-force-err.txt
+
+# 3) Missing local replace FIRST followed by failing real dependency SECOND under -f
+#    must still wait for and verify the second dependency (no slice misalignment).
+cd ../missing-first
+! exec gomods -f -c 'test -f ok'
+cmp stdout out.txt
+cmp stderr err.txt
+
+-- dep-fail/a/go.mod --
+module example.com/a
+
+go 1.21.3
+-- dep-fail/b/go.mod --
+module example.com/b
+
+go 1.21.3
+
+replace example.com/a => ../a
+
+require example.com/a v0.0.0-00010101000000-000000000000
+-- dep-fail/b/ok --
+ok
+-- dep-fail/dep-fail-out.txt --
+	error: exit status 1
+	error: a error: exit status 1
+-- dep-fail/dep-fail-err.txt --
+found 2 go.mod files:
+	a/go.mod
+	b/go.mod
+a$ sh -c test -f ok
+error: a: exit status 1
+b: a error: exit status 1
+-- dep-fail/dep-force-out.txt --
+	error: exit status 1
+-- dep-fail/dep-force-err.txt --
+found 2 go.mod files:
+	a/go.mod
+	b/go.mod
+a$ sh -c test -f ok
+	ignoring: a error: exit status 1
+b$ sh -c test -f ok
+error: a: exit status 1
+-- missing-dep/c/go.mod --
+module example.com/c
+
+go 1.21.3
+
+replace example.com/missing => ../missing
+
+require example.com/missing v0.0.0-00010101000000-000000000000
+-- missing-dep/missing-fail-out.txt --
+	error: missing go.mod not found: stat missing/go.mod: no such file or directory
+-- missing-dep/missing-fail-err.txt --
+found 1 go.mod files:
+	c/go.mod
+error: c: missing go.mod not found: stat missing/go.mod: no such file or directory
+-- missing-dep/missing-force-out.txt --
+	ok
+-- missing-dep/missing-force-err.txt --
+found 1 go.mod files:
+	c/go.mod
+c$ echo ok
+-- missing-first/a/go.mod --
+module example.com/a
+
+go 1.26.0
+-- missing-first/b/go.mod --
+module example.com/b
+
+go 1.26.0
+
+replace (
+	example.com/missing => ../missing
+	example.com/a => ../a
+)
+-- missing-first/b/ok --
+ok
+-- missing-first/out.txt --
+	error: exit status 1
+-- missing-first/err.txt --
+found 2 go.mod files:
+	a/go.mod
+	b/go.mod
+a$ sh -c test -f ok
+	ignoring: a error: exit status 1
+b$ sh -c test -f ok
+error: a: exit status 1
