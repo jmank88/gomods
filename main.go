@@ -45,13 +45,13 @@ func parseFlags() error {
 		skips = append(skips, filepath.ToSlash(filepath.Clean(filepath.FromSlash(entry))))
 	}
 	if countBools(cmdSh, goCmd, without) > 1 {
-		return errors.New("Invalid flags: only one of -c, -go, or -w may be used at a time")
+		return errors.New("only one of -c, -go, or -w may be used at a time")
 	}
 	if cmdSh && len(flag.Args()) > 1 {
-		return errors.New("Invalid flags: -c accepts a single command string argument")
+		return errors.New("-c accepts a single command string argument")
 	}
 	if parallelism < 1 {
-		return errors.New("Invalid flags: -p must be at least 1")
+		return errors.New("-p must be at least 1")
 	}
 	return nil
 }
@@ -69,7 +69,7 @@ func main() { os.Exit(Main()) }
 
 func Main() (exitCode int) {
 	if err := parseFlags(); err != nil {
-		logln(err)
+		logln("Invalid flags:", err)
 		return 1
 	}
 

@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"os"
 	"os/exec"
 	"testing"
 
@@ -10,7 +9,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	os.Exit(testscript.RunMain(m, map[string]func() int{"gomods": Main}))
+	testscript.Main(m, map[string]func(){"gomods": main})
 }
 
 func TestScripts(t *testing.T) {
