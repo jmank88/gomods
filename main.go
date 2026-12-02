@@ -2,41 +2,58 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 )
 
 var (
-	cmdSh     bool
-	force     bool
-	goCmd     bool
-	skips     []string
-	unordered bool
-	verbose   bool
-	without   bool
+	cmdSh       bool
+	force       bool
+	goCmd       bool
+	parallelism int
+	skips       []string
+	unordered   bool
+	verbose     bool
+	without     bool
 )
 
-func initFlags() {
+func parseFlags() error {
 	flag.BoolVar(&cmdSh, "c", false, "command: command string execution with 'sh -c' prefix")
 	flag.BoolVar(&force, "f", false, "force: continue execution even if dependencies failed")
 	flag.BoolVar(&goCmd, "go", false, "go: execute with 'go' prefix")
+	flag.IntVar(&parallelism, "p", runtime.GOMAXPROCS(0), "parallelism: max concurrent commands")
 	//TODO -q (quiet)
 	skip := flag.String("s", "", "skip: comma separated list of paths to skip")
-	//TODO -p to limit parallelism?
 	flag.BoolVar(&unordered, "u", false, "unordered: execute without waiting for dependencies")
 	flag.BoolVar(&verbose, "v", false, "verbose: detailed logs")
 	flag.BoolVar(&without, "w", false, "without: without 'go mod' prefix")
 	flag.Parse()
-	if str := strings.TrimSpace(*skip); str != "" {
-		skips = strings.Split(str, ",")
+
+	skips = nil
+	for _, entry := range strings.Split(*skip, ",") {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		skips = append(skips, filepath.ToSlash(filepath.Clean(filepath.FromSlash(entry))))
 	}
 	if countBools(cmdSh, goCmd, without) > 1 {
-		logln("Invalid flags: only one of -c, -go, or -w may be used at a time")
-		os.Exit(1)
+		return errors.New("only one of -c, -go, or -w may be used at a time")
 	}
+	if cmdSh && len(flag.Args()) > 1 {
+		return errors.New("-c accepts a single command string argument")
+	}
+	if parallelism < 1 {
+		return errors.New("-p must be at least 1")
+	}
+	return nil
 }
 
 func countBools(flags ...bool) (count int) {
@@ -51,15 +68,29 @@ func countBools(flags ...bool) (count int) {
 func main() { os.Exit(Main()) }
 
 func Main() (exitCode int) {
-	initFlags()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	if err := parseFlags(); err != nil {
+		logln("Invalid flags:", err)
+		return 1
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	finished := make(chan struct{})
+	sigDone := make(chan struct{})
 	go func() {
-		<-ctx.Done()
-		logln("\nCancelling... interrupt again to exit")
-		stop() // restore default exit behavior
+		defer close(sigDone)
+		select {
+		case <-ctx.Done():
+			logln("\nCancelling... interrupt again to exit")
+			stop() // restore default exit behavior
+		case <-finished:
+		}
 	}()
 
-	if err := newMods().run(ctx, flag.Args()); err != nil {
+	err := newMods().run(ctx, flag.Args())
+	close(finished)
+	<-sigDone
+	stop()
+	if err != nil {
 		logln("error:", err)
 		return 1
 	}

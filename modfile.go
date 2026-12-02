@@ -4,13 +4,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"golang.org/x/mod/modfile"
 	mod "golang.org/x/mod/module"
 )
-
-func isRelativePath(path string) bool { return strings.HasPrefix(path, ".") }
 
 func modFile(dir string) (*modfile.File, error) {
 	b, err := os.ReadFile(filepath.Join(dir, "go.mod"))
@@ -36,7 +33,7 @@ func fixVersion(path, vers string) (string, error) {
 	if pathMajorOk {
 		if err := mod.CheckPathMajor(vers, pathMajor); err != nil {
 			if pathMajor == "" {
-				return vers + "+incompatible", nil
+				return "v0.0.1", nil
 			}
 			return fmt.Sprintf("%s.0.3", mod.PathMajorPrefix(pathMajor)), nil
 		}

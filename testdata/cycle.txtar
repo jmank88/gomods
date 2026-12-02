@@ -1,0 +1,47 @@
+# Dependency cycle a <-> b plus dependent c -> a.
+! exec gomods -w echo ok
+cmp stdout fail-out.txt
+cmp stderr fail-err.txt
+
+# With -f, cycles are broken and all modules execute.
+exec gomods -f -w echo ok
+cmp stdout force-out.txt
+cmp stderr force-err.txt
+
+-- a/go.mod --
+module example.com/a
+go 1.26.0
+replace example.com/b => ../b
+-- b/go.mod --
+module example.com/b
+go 1.26.0
+replace example.com/a => ../a
+-- c/go.mod --
+module example.com/c
+go 1.26.0
+replace example.com/a => ../a
+-- fail-out.txt --
+	error: dependency cycle: a -> b -> a
+	error: dependency cycle: a -> b -> a
+	error: a error: dependency cycle: a -> b -> a
+-- fail-err.txt --
+found 3 go.mod files:
+	a/go.mod
+	b/go.mod
+	c/go.mod
+error: a: dependency cycle: a -> b -> a
+b: dependency cycle: a -> b -> a
+c: a error: dependency cycle: a -> b -> a
+-- force-out.txt --
+	ok
+	ok
+	ok
+-- force-err.txt --
+found 3 go.mod files:
+	a/go.mod
+	b/go.mod
+	c/go.mod
+a$ echo ok
+	ignoring: dependency cycle: a -> b -> a
+b$ echo ok
+c$ echo ok

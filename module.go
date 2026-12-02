@@ -8,13 +8,20 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/mod/modfile"
 )
+
+type depWait struct {
+	dep  Dep
+	done <-chan struct{}
+}
 
 type module struct {
 	Dep
 
-	deps  []Dep
-	dones []<-chan struct{}
+	rawDeps []Dep
+	waits   []depWait
 
 	logs bytes.Buffer
 }
@@ -43,8 +50,8 @@ func (m *module) logf(format string, a ...any) {
 	fmt.Fprintf(&m.logs, format, a...)
 }
 
-// listRelative populates m.mod and m.deps.
-func (m *module) listRelative() error {
+// listRelative populates m.mod and m.rawDeps.
+func (m *module) listRelative(wd string) error {
 	mf, err := modFile(string(m.rel))
 	if err != nil {
 		return err
@@ -56,9 +63,19 @@ func (m *module) listRelative() error {
 		}
 	}
 	for _, l := range mf.Replace {
-		if isRelativePath(l.New.Path) {
-			m.deps = append(m.deps, Dep{
-				rel: RelativePath(filepath.Join(string(m.rel), l.New.Path)),
+		if modfile.IsDirectoryPath(l.New.Path) {
+			var rel string
+			if filepath.IsAbs(l.New.Path) && wd != "" {
+				if r, err := filepath.Rel(wd, l.New.Path); err == nil {
+					rel = r
+				} else {
+					rel = l.New.Path
+				}
+			} else {
+				rel = filepath.Join(string(m.rel), l.New.Path)
+			}
+			m.rawDeps = append(m.rawDeps, Dep{
+				rel: RelativePath(rel),
 				mod: ModulePath(l.Old.Path),
 			})
 		}
@@ -66,9 +83,9 @@ func (m *module) listRelative() error {
 	return nil
 }
 
-// ensureDones ensures that done chans exist for this mod and its dependencies, and populated s.dones with dependencies.
-func (m *module) ensureDones(getChan func(RelativePath) chan struct{}) error {
-	for _, dep := range m.deps {
+// ensureDones verifies local dependency go.mod files exist and records depWait entries in m.waits.
+func (m *module) ensureDones(dones map[RelativePath]chan struct{}) error {
+	for _, dep := range m.rawDeps {
 		rel := dep.rel
 		if rel == m.rel {
 			continue // ignore self-references
@@ -84,7 +101,7 @@ func (m *module) ensureDones(getChan func(RelativePath) chan struct{}) error {
 			}
 			return err
 		}
-		m.dones = append(m.dones, getChan(rel))
+		m.waits = append(m.waits, depWait{dep: dep, done: dones[rel]})
 		if verbose {
 			m.logf("\t%s => %s\n", dep.mod, rel)
 		}
@@ -99,22 +116,23 @@ func (m *module) run(ctx context.Context, args []string) *result {
 	return m.execute(ctx, args)
 }
 
-// waitForDeps blocks until all done chans are closed, unless an error result is encountered,
+// waitForDeps blocks until all dependency done chans are closed, unless an error result is encountered,
 // in which case it will return early. In force mode, errors are ignored.
 func (m *module) waitForDeps(ctx context.Context, confirmResult func(Dep) error) error {
-	for i, done := range m.dones {
-		select {
-		case <-ctx.Done():
-			return fmt.Errorf("stopped waiting for deps of %s: %w", m.rel, ctx.Err())
-		case <-done:
-			dep := m.deps[i]
-			if err := confirmResult(dep); err != nil {
-				if force {
-					m.logf("\tignoring: %s\n", err)
-					continue
-				}
-				return err
+	for _, w := range m.waits {
+		if w.done != nil {
+			select {
+			case <-ctx.Done():
+				return fmt.Errorf("stopped waiting for deps of %s: %w", m.rel, ctx.Err())
+			case <-w.done:
 			}
+		}
+		if err := confirmResult(w.dep); err != nil {
+			if force {
+				m.logf("\tignoring: %s\n", err)
+				continue
+			}
+			return err
 		}
 	}
 	return nil
@@ -129,8 +147,7 @@ func (m *module) execute(ctx context.Context, args []string) *result {
 	} else if goCmd {
 		cmd = exec.CommandContext(ctx, "go", args...)
 	} else if cmdSh {
-		cmd = exec.CommandContext(ctx, "sh", "-c")
-		cmd.Args = append(cmd.Args, args...)
+		cmd = exec.CommandContext(ctx, "sh", "-c", args[0])
 	} else {
 		cmd = exec.CommandContext(ctx, "go", "mod")
 		cmd.Args = append(cmd.Args, args...)

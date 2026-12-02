@@ -2,6 +2,16 @@ exec gomods -u
 cmp stdout out.txt
 cmp stderr err.txt
 
+exec gomods -u -w echo ok
+cmp stdout cmd-out.txt
+cmp stderr cmd-err.txt
+
+# -u skips parsing go.mod, so invalid syntax in a/go.mod does not block execution.
+cp invalid.go.mod a/go.mod
+exec gomods -u -w echo ok
+cmp stdout cmd-out.txt
+cmp stderr cmd-err.txt
+
 -- a/a.go --
 package a
 
@@ -62,9 +72,26 @@ replace example.com/a/c => ../a/c
 
 require example.com/a/c v0.0.0-00010101000000-000000000000
 
+-- invalid.go.mod --
+module example.com/a
+
+invalid ( syntax )
+
 -- out.txt --
 -- err.txt --
 found 3 go.mod files:
 	a/go.mod
 	a/c/go.mod
 	b/go.mod
+-- cmd-out.txt --
+	ok
+	ok
+	ok
+-- cmd-err.txt --
+found 3 go.mod files:
+	a/go.mod
+	a/c/go.mod
+	b/go.mod
+a$ echo ok
+a/c$ echo ok
+b$ echo ok

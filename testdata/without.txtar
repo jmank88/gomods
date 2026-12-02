@@ -1,0 +1,33 @@
+exec gomods -w cat go.mod
+cmp stdout out.txt
+cmp stderr err.txt
+
+-- a/go.mod --
+module example.com/a
+
+go 1.21.3
+-- b/go.mod --
+module example.com/b
+
+go 1.21.3
+
+replace example.com/a => ../a
+
+require example.com/a v0.0.0-00010101000000-000000000000
+-- out.txt --
+	module example.com/a
+	
+	go 1.21.3
+	module example.com/b
+	
+	go 1.21.3
+	
+	replace example.com/a => ../a
+	
+	require example.com/a v0.0.0-00010101000000-000000000000
+-- err.txt --
+found 2 go.mod files:
+	a/go.mod
+	b/go.mod
+a$ cat go.mod
+b$ cat go.mod

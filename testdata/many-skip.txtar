@@ -1,0 +1,128 @@
+# 25 modules where 15 are skipped (exceeds old buffer size of 10) must not deadlock.
+exec gomods -s s -w echo ok
+cmp stdout out.txt
+cmp stderr err.txt
+
+-- m01/go.mod --
+module example.com/m01
+go 1.26.0
+-- m02/go.mod --
+module example.com/m02
+go 1.26.0
+-- m03/go.mod --
+module example.com/m03
+go 1.26.0
+-- m04/go.mod --
+module example.com/m04
+go 1.26.0
+-- m05/go.mod --
+module example.com/m05
+go 1.26.0
+-- m06/go.mod --
+module example.com/m06
+go 1.26.0
+-- m07/go.mod --
+module example.com/m07
+go 1.26.0
+-- m08/go.mod --
+module example.com/m08
+go 1.26.0
+-- m09/go.mod --
+module example.com/m09
+go 1.26.0
+-- m10/go.mod --
+module example.com/m10
+go 1.26.0
+-- s/s01/go.mod --
+module example.com/s01
+go 1.26.0
+-- s/s02/go.mod --
+module example.com/s02
+go 1.26.0
+-- s/s03/go.mod --
+module example.com/s03
+go 1.26.0
+-- s/s04/go.mod --
+module example.com/s04
+go 1.26.0
+-- s/s05/go.mod --
+module example.com/s05
+go 1.26.0
+-- s/s06/go.mod --
+module example.com/s06
+go 1.26.0
+-- s/s07/go.mod --
+module example.com/s07
+go 1.26.0
+-- s/s08/go.mod --
+module example.com/s08
+go 1.26.0
+-- s/s09/go.mod --
+module example.com/s09
+go 1.26.0
+-- s/s10/go.mod --
+module example.com/s10
+go 1.26.0
+-- s/s11/go.mod --
+module example.com/s11
+go 1.26.0
+-- s/s12/go.mod --
+module example.com/s12
+go 1.26.0
+-- s/s13/go.mod --
+module example.com/s13
+go 1.26.0
+-- s/s14/go.mod --
+module example.com/s14
+go 1.26.0
+-- s/s15/go.mod --
+module example.com/s15
+go 1.26.0
+-- out.txt --
+	ok
+	ok
+	ok
+	ok
+	ok
+	ok
+	ok
+	ok
+	ok
+	ok
+-- err.txt --
+found 25 go.mod files:
+	m01/go.mod
+	m02/go.mod
+	m03/go.mod
+	m04/go.mod
+	m05/go.mod
+	m06/go.mod
+	m07/go.mod
+	m08/go.mod
+	m09/go.mod
+	m10/go.mod
+	s/s01/go.mod
+	s/s02/go.mod
+	s/s03/go.mod
+	s/s04/go.mod
+	s/s05/go.mod
+	s/s06/go.mod
+	s/s07/go.mod
+	s/s08/go.mod
+	s/s09/go.mod
+	s/s10/go.mod
+	s/s11/go.mod
+	s/s12/go.mod
+	s/s13/go.mod
+	s/s14/go.mod
+	s/s15/go.mod
+m01$ echo ok
+m02$ echo ok
+m03$ echo ok
+m04$ echo ok
+m05$ echo ok
+m06$ echo ok
+m07$ echo ok
+m08$ echo ok
+m09$ echo ok
+m10$ echo ok

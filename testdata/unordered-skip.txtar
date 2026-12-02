@@ -1,0 +1,26 @@
+exec gomods -u -s a -v -w echo ok
+cmp stdout out.txt
+cmp stderr err.txt
+
+-- a/go.mod --
+module example.com/a
+
+go 1.26.0
+-- a/c/go.mod --
+module example.com/a/c
+
+go 1.26.0
+-- b/go.mod --
+module example.com/b
+
+go 1.26.0
+-- out.txt --
+	ok
+-- err.txt --
+found 3 go.mod files:
+	a/go.mod
+	a/c/go.mod
+	b/go.mod
+a (skipped)
+a/c (skipped)
+b$ echo ok
